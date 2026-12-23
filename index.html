@@ -6,7 +6,6 @@
 <meta name="theme-color" content="#FFFFFF">
 <title>حلقة مصعب بن عمير</title>
 <meta name="description" content="متابعة تحفيظ القرآن الكريم في مسجد المرادية">
-<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -32,35 +31,63 @@ var DEPLOY = 'AKfycby68UuJqsWouuIA_qWf2g1nusy94IEmT3huTFLbAWwsMWaNfQNo1x_U1iJEM7
 (function () {
   if (!/^AKfy[A-Za-z0-9_-]{20,}$/.test(DEPLOY)) { document.getElementById('err').style.display = 'grid'; return; }
   var base = 'https://script.google.com/macros/s/' + DEPLOY + '/exec';
-
-  // رمز QR: رقم الطالب ومفتاحه (n و k)، أو مفتاح المشرف (u). تُمرَّر إلى الموقع، ثم تُمحى من شريط العنوان
-  var q = new URLSearchParams(location.search), pass = new URLSearchParams();
-  ['n', 'k', 'u'].forEach(function (x) { var v = q.get(x); if (v && /^[A-Za-z0-9_-]{1,60}$/.test(v)) pass.set(x, v); });
-  if (location.search) history.replaceState(null, '', location.pathname);
+  var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var INST = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 
   // الدخول محفوظ في مكانين، لأن أحدهما قد يُمسح
-  var TK = 'musab_tok';
-  function getTok() { try { var t = localStorage.getItem(TK); if (t) return t; } catch (e) {} var m = document.cookie.match(/(?:^|; )musab_tok=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; }
-  function setTok(t) {
-    try { t ? localStorage.setItem(TK, t) : localStorage.removeItem(TK); } catch (e) {}
-    document.cookie = TK + '=' + encodeURIComponent(t) + ';max-age=' + (t ? 17280000 : 0) + ';path=' + location.pathname.replace(/[^\/]*$/, '') + ';secure;samesite=strict';
+  function get(k) { try { var t = localStorage.getItem(k); if (t) return t; } catch (e) {} var m = document.cookie.match(new RegExp('(?:^|; )' + k + '=([^;]+)')); return m ? decodeURIComponent(m[1]) : ''; }
+  function set(k, v) {
+    try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {}
+    document.cookie = k + '=' + encodeURIComponent(v) + ';max-age=' + (v ? 17280000 : 0) + ';path=' + location.pathname.replace(/[^\/]*$/, '') + ';secure;samesite=strict';
   }
+  function url(k) { try { history.replaceState(null, '', location.pathname + (k ? '?' + k : '')); } catch (e) {} }
+
+  // الرابط المباشر: رقم الطالب ومفتاحه (n و k)، أو مفتاح المشرف (u)
+  var OKKEY = /^(u=[A-Za-z0-9_-]{8,60}|n=\d{1,8}&k=[A-Za-z0-9_-]{8,60})$/;
+  var q = new URLSearchParams(location.search), key = q.get('u') ? 'u=' + q.get('u') : q.get('n') && q.get('k') ? 'n=' + q.get('n') + '&k=' + q.get('k') : '';
+  if (!OKKEY.test(key)) key = '';
+  // أيقونة الآيفون تفتح العنوان الذي حُفظت منه، ولا ترى دخول Safari. فيبقى الرابط في العنوان عليه وحده، ويُمحى عن غيره
+  if (location.search && !(IOS && key)) url('');
+  // فُتح الرابط نفسه من قبل على هذا الجهاز: يكفي الدخول المحفوظ
+  var held = !!(key && get('musab_tok') && get('musab_key') === key);
+
+  // ملف التثبيت لغير الآيفون، لأنه يجعل أيقونة الآيفون تفتح الصفحة العامة بدل رابط صاحبها
+  if (!IOS) { var l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.appendChild(l); }
 
   // لا تُقبل الرسائل إلا من إطار الموقع نفسه وهو على عنوان Google
+  var win = null, org = '', deferred = null;
   function mine(w) { for (var i = 0; w && i < 6; i++) { if (w === f.contentWindow) return true; if (w === w.parent) return false; w = w.parent; } return false; }
+  function tell(m) { if (!win) return; m.musab = 1; try { win.postMessage(m, org); } catch (e) {} }
+  function app() { tell({ type: 'app', can: !!deferred, inst: INST }); }
   window.addEventListener('message', function (e) {
     if (!/^https:\/\/[a-z0-9-]+\.(script\.)?googleusercontent\.com$/.test(e.origin) || !mine(e.source)) return;
     var m = e.data; if (!m || m.musab !== 1) return;
-    if (m.type === 'ready') e.source.postMessage({ musab: 1, type: 'tok', tok: getTok() }, e.origin);
-    if (m.type === 'tok' && typeof m.tok === 'string' && m.tok.length < 2000) setTok(m.tok);
+    win = e.source; org = e.origin;
+    if (m.type === 'hello') app();
+    if (m.type === 'ready') { tell({ type: 'tok', tok: get('musab_tok') }); app(); }
+    if (m.type === 'tok' && typeof m.tok === 'string' && m.tok.length < 2000) { set('musab_tok', m.tok); if (m.tok && key) set('musab_key', key); }
+    if (m.type === 'lost' && held) { held = false; f.src = base + '?' + key; }
+    if (m.type === 'logout') { set('musab_tok', ''); set('musab_key', ''); key = ''; held = false; url(''); }
+    if (m.type === 'keep' && IOS && OKKEY.test(m.key || '')) { key = m.key; set('musab_key', key); url(key); }
+    if (m.type === 'install') install();
     hide();
   });
+
+  // تنزيل الموقع على الجهاز بضغطة، حيث يسمح المتصفح. وما سواه يعرض الموقع خطواته
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; app(); });
+  window.addEventListener('appinstalled', function () { deferred = null; app(); tell({ type: 'done' }); });
+  function install() {
+    var d = deferred; if (!d) return tell({ type: 'how' });
+    deferred = null;
+    try { Promise.resolve(d.prompt()).catch(function () { tell({ type: 'how' }); }); } catch (e) { tell({ type: 'how' }); }
+    app();
+  }
 
   var wait = document.getElementById('wait');
   function hide() { wait.className = 'gone'; }
   var f = document.createElement('iframe');
   f.title = 'حلقة مصعب بن عمير'; f.allow = 'clipboard-write; web-share';
-  f.src = base + (pass.toString() ? '?' + pass.toString() : '');
+  f.src = base + (key && !held ? '?' + key : '');
   f.onload = function () { setTimeout(hide, 1200); };
   document.body.appendChild(f);
 
