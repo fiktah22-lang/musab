@@ -88,7 +88,7 @@ var DEPLOY = 'AKfycby68UuJqsWouuIA_qWf2g1nusy94IEmT3huTFLbAWwsMWaNfQNo1x_U1iJEM7
   var f = document.createElement('iframe');
   f.title = 'حلقة مصعب بن عمير'; f.allow = 'clipboard-write; web-share';
   f.src = base + (key && !held ? '?' + key : '');
-  f.onload = function () { setTimeout(hide, 1200); };
+  f.onload = function () { setTimeout(hide, 9000); };      // يختفي الشعار حين يخبرنا الموقع أنه فُتح، وهذه مهلة احتياط
   document.body.appendChild(f);
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
