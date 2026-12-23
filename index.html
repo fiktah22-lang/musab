@@ -58,7 +58,7 @@ var DEPLOY = 'AKfycby68UuJqsWouuIA_qWf2g1nusy94IEmT3huTFLbAWwsMWaNfQNo1x_U1iJEM7
   var win = null, org = '', deferred = null;
   function mine(w) { for (var i = 0; w && i < 6; i++) { if (w === f.contentWindow) return true; if (w === w.parent) return false; w = w.parent; } return false; }
   function tell(m) { if (!win) return; m.musab = 1; try { win.postMessage(m, org); } catch (e) {} }
-  function app() { tell({ type: 'app', can: !!deferred, inst: INST }); }
+  function app() { tell({ type: 'app', can: !!deferred, inst: INST, vid: get('musab_vid') }); }
   window.addEventListener('message', function (e) {
     if (!/^https:\/\/[a-z0-9-]+\.(script\.)?googleusercontent\.com$/.test(e.origin) || !mine(e.source)) return;
     var m = e.data; if (!m || m.musab !== 1) return;
@@ -69,6 +69,7 @@ var DEPLOY = 'AKfycby68UuJqsWouuIA_qWf2g1nusy94IEmT3huTFLbAWwsMWaNfQNo1x_U1iJEM7
     if (m.type === 'lost' && held) { held = false; f.src = base + '?' + key; }
     if (m.type === 'logout') { set('musab_tok', ''); set('musab_key', ''); key = ''; held = false; url(''); }
     if (m.type === 'keep' && IOS && OKKEY.test(m.key || '')) { key = m.key; set('musab_key', key); url(key); }
+    if (m.type === 'vid' && /^[\w,-]{1,900}$/.test(m.v || '')) set('musab_vid', m.v);      // من رأى مقطع الشرح عند أول دخول
     if (m.type === 'install') install();
     hide();
   });
@@ -86,7 +87,7 @@ var DEPLOY = 'AKfycby68UuJqsWouuIA_qWf2g1nusy94IEmT3huTFLbAWwsMWaNfQNo1x_U1iJEM7
   var wait = document.getElementById('wait');
   function hide() { wait.className = 'gone'; }
   var f = document.createElement('iframe');
-  f.title = 'حلقة مصعب بن عمير'; f.allow = 'clipboard-write; web-share';
+  f.title = 'حلقة مصعب بن عمير'; f.allow = 'clipboard-write; web-share; fullscreen; autoplay; picture-in-picture';
   f.src = base + (key && !held ? '?' + key : '');
   f.onload = function () { setTimeout(hide, 9000); };      // يختفي الشعار حين يخبرنا الموقع أنه فُتح، وهذه مهلة احتياط
   document.body.appendChild(f);
